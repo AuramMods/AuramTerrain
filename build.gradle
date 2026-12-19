@@ -1,0 +1,101 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '6.0.54'
+    id 'org.spongepowered.mixin' version '0.7.38'
+}
+
+version = mod_version
+group = 'art.arcane.auramterrain'
+base.archivesName = mod_name
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+jarJar.enable()
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+}
+
+mixin {
+    add sourceSets.main, 'auramterrain.refmap.json'
+    config 'mixins.auramterrain.json'
+}
+
+repositories {
+    ivy {
+        name = 'AuramAtlas'
+        url = 'https://github.com/AuramMods/AuramAtlas/releases/download'
+        patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'AuramAtlas' }
+    }
+    maven { url = 'https://maven.bawnorton.com/releases' }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+    ivy {
+        name = 'Auram pack pinned mods'
+        url = 'https://raw.githubusercontent.com/AuramMods/Auram'
+        patternLayout {
+            artifact '[revision]/minecraft/mods/[artifact].[ext]'
+        }
+        metadataSources { artifact() }
+        content {
+            includeModule 'auram.pack', 'chunkactivitytracker-forge-1.0.1-1.20.1'
+            includeModule 'auram.pack', 'livinghorizon-0.20.0-mc1.20.1-forge'
+        }
+    }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation(fg.deobf("auram.releases:AuramAtlas:${atlas_version}") { transitive = false })
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    compileOnly(annotationProcessor('com.github.bawnorton.mixinsquared:mixinsquared-common:0.3.8'))
+    implementation(jarJar('com.github.bawnorton.mixinsquared:mixinsquared-forge:0.3.8')) {
+        jarJar.ranged(it, '[0.3.8,)')
+    }
+    compileOnly(annotationProcessor('io.github.llamalad7:mixinextras-common:0.5.0'))
+    implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.5.0')) {
+        jarJar.ranged(it, '[0.5.0,)')
+    }
+
+    compileOnly('maven.modrinth:chunky:4FTDk9wv') { transitive = false }
+    compileOnly('auram.pack:chunkactivitytracker-forge-1.0.1-1.20.1:f9d478133352b6600360614e420e6aad9ebb3958') { transitive = false }
+    compileOnly('auram.pack:livinghorizon-0.20.0-mc1.20.1-forge:2c82d81c6db55837a16b69b417c4b18faae4c568') { transitive = false }
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.named('processResources', ProcessResources) {
+    def properties = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version, atlas_version: atlas_version]
+    inputs.properties properties
+    filesMatching('META-INF/mods.toml') { expand properties }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    options.incremental = false
+    options.encoding = 'UTF-8'
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-refmap.json'))
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-mappings.tsrg'))
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = 'slim'
+    manifest.attributes('Implementation-Title': mod_name, 'Implementation-Version': mod_version,
+            'MixinConfigs': 'mixins.auramterrain.json')
+    finalizedBy 'reobfJar'
+}
+
+tasks.named('jarJar') {
+    archiveClassifier = ''
+    manifest.from(tasks.jar.manifest)
+    finalizedBy 'reobfJarJar'
+}
+
+reobf {
+    jarJar {
+        extraMappings.from layout.buildDirectory.file('tmp/compileJava/compileJava-mappings.tsrg')
+    }
+}
+
+tasks.named('assemble') { dependsOn 'reobfJarJar' }
