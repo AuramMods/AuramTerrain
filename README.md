@@ -8,11 +8,15 @@ Build for Minecraft 1.20.1 and Forge 47.4.10 with Java 17 and `./gradlew clean b
 
 ## Auram Iris Overworld
 
-**Normal remains the default.** To opt in, install AuramIris 5.2.0 alongside AuramTerrain 1.0.4 on both sides and choose **Auram Iris** for a new world. On a dedicated server, set an unused `level-name` and `level-type=irisworldgen:auram` before first startup. The preset selects `irisworldgen:iris` for the Overworld only. Changing the setting does not migrate an existing save. Updated generation rules can affect new chunks in existing Iris worlds.
+**Normal remains the default.** For a new **Auram Iris** world, install **AuramIris 5.2.2 and AuramTerrain 1.0.5** together on the client and server, then choose **Auram Iris**. Keep the rest of the Auram pack installed. Its [Terralith 2.5.4](https://modrinth.com/datapack/terralith) by Stardust Labs supplies placed features referenced during biome registry loading, even before preset selection. On a dedicated server, set an unused `level-name` and `level-type=irisworldgen:auram` before first startup. The preset selects `irisworldgen:iris` for the Overworld only. Changing the setting does not migrate an existing save. Updated generation rules can affect new chunks in existing Iris worlds.
 
 ### Climate and column compatibility
 
-The live biome source still chooses biomes. AuramTerrain uses Iris ground, water depth and wet channels to adjust climate inputs. It requires the v1 `LongBinaryOperator` callback at signed block X and Z. From low to high, the packed value contains three signed 16-bit heights (ground, water, top), an 8-bit role and version byte 1. Water and top both equal `max(62, ground)`. The role is 1 for wet channels and 0 elsewhere. Missing callbacks and invalid columns raise errors. The separate `IntBinaryOperator` ground query serves preliminary surface heights.
+Fresh Iris worlds save habitat version 1. At the start of `ChunkGenerator.createState`, AuramTerrain passes the seed to the Iris generator's `LongFunction<BiomeSource>` callback. AuramIris wraps the live source after TerraBlender and Blueprint initialization. When the source changes, Terrain installs it and a new lazy feature sort together before structure filtering. This lets structure checks and decoration see the same set of possible biomes. Older Terrain releases lack this step. An older Iris adapter without the callback retains its existing source and feature order.
+
+AuramIris selects Temperate Plains, Osaka Violet Forest and Calcite Peaks only in parts of dry plains, forest and stony peaks, respectively. Modded winners and deep biomes stay with the underlying source. Rules that name a particular vanilla biome can still miss the new IDs.
+
+AuramTerrain uses Iris ground, water depth and wet channels to adjust climate inputs. It requires the v1 `LongBinaryOperator` callback at signed block X and Z. From low to high, the packed value contains three signed 16-bit heights (ground, water, top), an 8-bit role and version byte 1. Water and top both equal `max(62, ground)`. The role is 1 for wet channels and 0 elsewhere. Missing callbacks and invalid columns raise errors. The separate `IntBinaryOperator` ground query serves preliminary surface heights.
 
 Each horizontal cache miss reads one packed column. The 16-entry per-thread cache reuses the result across heights.
 
