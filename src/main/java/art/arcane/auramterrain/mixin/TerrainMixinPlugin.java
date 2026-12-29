@@ -48,7 +48,6 @@ public final class TerrainMixinPlugin implements IMixinConfigPlugin {
             return "com.leclowndu93150.custom_nether_portals.mixin.PortalForcerMixin";
         }
         return switch (mixinClassName) {
-            case "art.arcane.auramterrain.mixin.terrablender.BiomeFillMixin" -> "terrablender.worldgen.noise.Area";
             case "art.arcane.auramterrain.mixin.tectonic.FluidPickerMixin" ->
                     "dev.worldgen.tectonic.mixin.NoiseBasedChunkGeneratorMixin";
             case "art.arcane.auramterrain.mixin.bettercaves.AquiferPositionMixin" ->

@@ -1,5 +1,6 @@
 package art.arcane.auramterrain.mixin.minecraft;
 
+import art.arcane.auramterrain.IrisClimate;
 import art.arcane.auramterrain.util.DeferredRingSearch;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -37,7 +38,11 @@ public abstract class StructureRingSearchMixin implements DeferredRingSearch.Acc
     private CompletableFuture<ChunkPos> auram$deferBiomeSearch(Supplier<ChunkPos> search, Executor executor,
             Operation<CompletableFuture<ChunkPos>> original, @Local(index = 17) int x, @Local(index = 18) int z,
             @Share("auramRingSearch") LocalRef<DeferredRingSearch> shared) {
-        if (Boolean.getBoolean("auram.worldgen.eagerStructureRings")) return original.call(search, executor);
+        // ServerLevel plans rings before LevelEvent.Load binds the Iris engine.
+        if (Boolean.getBoolean("auram.worldgen.eagerStructureRings")
+                && !IrisClimate.isAdapted(((ChunkGeneratorStructureState) (Object) this).randomState().sampler())) {
+            return original.call(search, executor);
+        }
         var plan = shared.get();
         if (plan == null) {
             plan = new DeferredRingSearch();
