@@ -21,7 +21,21 @@ public abstract class IrisClimateBindingMixin {
         ChunkGenerator generator = (ChunkGenerator) (Object) this;
         var type = generator.getTypeNameForDataFixer().orElse(null);
         if (type == null || !type.location().toString().equals("irisworldgen:iris")) return;
-        var sampler = IrisClimate.adapt(state.sampler(), (IntBinaryOperator) generator);
+        var original = state.sampler();
+        var sampler = IrisClimate.adapt(original, (IntBinaryOperator) generator);
+        if (sampler == original) return;
+
+        // Fabric Biome API seeds the original sampler in RandomState and reads it in NoiseChunk.
+        for (var hook : original.getClass().getInterfaces()) {
+            if (!hook.getName().equals("net.fabricmc.fabric.impl.biome.MultiNoiseSamplerHooks")) continue;
+            try {
+                var liveSeed = hook.getMethod("fabric_getSeed").invoke(original);
+                hook.getMethod("fabric_setSeed", long.class).invoke(sampler, liveSeed);
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalStateException("Cannot transfer Fabric Biome API seed to Iris climate sampler", failure);
+            }
+            break;
+        }
         ((IrisClimateAccess) (Object) state).auram$setIrisSampler(sampler);
     }
 }
