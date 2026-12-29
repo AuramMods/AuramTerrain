@@ -8,7 +8,9 @@ Build for Minecraft 1.20.1 and Forge 47.4.10 with Java 17 and `./gradlew clean b
 
 ## Auram Iris Overworld
 
-**Normal remains the default.** For a new **Auram Iris** world, install **AuramIris 5.2.2 and AuramTerrain 1.0.5** together on the client and server, then choose **Auram Iris**. Keep the rest of the Auram pack installed. Its [Terralith 2.5.4](https://modrinth.com/datapack/terralith) by Stardust Labs supplies placed features referenced during biome registry loading, even before preset selection. On a dedicated server, set an unused `level-name` and `level-type=irisworldgen:auram` before first startup. The preset selects `irisworldgen:iris` for the Overworld only. Changing the setting does not migrate an existing save. Updated generation rules can affect new chunks in existing Iris worlds.
+**Normal remains the default.** For a new **Auram Iris** world, install **AuramIris 5.2.2 and AuramTerrain 1.0.5** together on the client and server, then choose **Auram Iris**. Keep the rest of the Auram pack installed. On a dedicated server, set an unused `level-name` and `level-type=irisworldgen:auram` before first startup. The preset selects `irisworldgen:iris` for the Overworld only. Changing the setting does not migrate an existing save. Updated generation rules can affect new chunks in existing Iris worlds.
+
+The three Iris habitats use vanilla Minecraft 1.20.1 spawn and feature baselines with Iris climate, colors and objects. The pack also includes [Terralith 2.5.4](https://modrinth.com/datapack/terralith) by Stardust Labs. The Iris biome files have no required Terralith features or additions to Terralith structure tags.
 
 ### Climate and column compatibility
 
