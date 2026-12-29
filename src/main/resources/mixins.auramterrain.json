@@ -23,6 +23,7 @@
     "minecraft.StructureRingSearchMixin",
     "minecraft.ConcentricPlacementMixin",
     "minecraft.SuperflatWorldDimensionsMixin",
+    "streamsreflowing.IrisPrefetchMixin",
     "minecraft.PlayerMovementReadinessMixin",
     "minecraft.ChunkWaitTraceMixin",
     "minecraft.BlockEntityWorldgenMixin",

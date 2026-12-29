@@ -1,6 +1,7 @@
 package art.arcane.auramterrain.mixin;
 
 import art.arcane.auramterrain.compat.horizon.DrawnGroundTransform;
+import net.minecraftforge.fml.loading.FMLLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -13,6 +14,12 @@ import java.util.Set;
 public final class TerrainMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.equals("art.arcane.auramterrain.mixin.streamsreflowing.IrisPrefetchMixin")) {
+            // The tick method and flag are private implementation details of this Streams build.
+            return FMLLoader.versionInfo().forgeVersion().startsWith("47.")
+                    && FMLLoader.getLoadingModList().getMods().stream().anyMatch(mod ->
+                            mod.getModId().equals("streamsreflowing") && mod.getVersion().toString().equals("2.17.5"));
+        }
         String optionalTarget = optionalTarget(mixinClassName);
         if (optionalTarget == null) return true;
         try {
