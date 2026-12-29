@@ -14,7 +14,7 @@ Build for Minecraft 1.20.1 and Forge 47.4.10 with Java 17 and `./gradlew clean b
 
 The live biome source still chooses biomes. AuramTerrain uses Iris ground, water depth and wet channels to adjust climate inputs. It requires the v1 `LongBinaryOperator` callback at signed block X and Z. From low to high, the packed value contains three signed 16-bit heights (ground, water, top), an 8-bit role and version byte 1. Water and top both equal `max(62, ground)`. The role is 1 for wet channels and 0 elsewhere. Missing callbacks and invalid columns raise errors. The separate `IntBinaryOperator` ground query serves preliminary surface heights.
 
-Each horizontal cache miss reads one packed column. Only dry ground at Y 65 or 66 triggers up to four extra reads, eight blocks west, east, north and south. Sampling stops at the first wet non-channel neighbor and sets continentalness to −0.13 at Y 65 or −0.12 at Y 66. The 16-entry per-thread cache reuses the result across heights. Pools qualify as well as seas. This can change underground biomes and does not guarantee a beach.
+Each horizontal cache miss reads one packed column. The 16-entry per-thread cache reuses the result across heights.
 
 ### Biomes O' Plenty redwood pilot
 

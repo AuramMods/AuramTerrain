@@ -58,24 +58,6 @@ public class IrisClimateTest {
     }
 
     @Test
-    public void coastalExtensionChangesOnlyContinentalnessOnTheTwoDrySteps() {
-        for (int ground : new int[]{65, 66}) {
-            var inland = dryOrUncut(ground, .5f, .5f, -.04f);
-            assertSame(inland, inland.extendShore((x, z) -> 0x0100003e003e003eL)); // dry G62
-            assertSame(inland, inland.extendShore((x, z) -> 0x0101003e003e003dL)); // channel G61
-            var shore = inland.extendShore((x, z) -> 0x0100003e003e003dL); // other water G61
-            assertEquals(new IrisClimate.Column(-4, 8, ground, inland.temperature(), inland.humidity(),
-                    ground == 65 ? -.13f : -.12f, inland.erosion(), inland.weirdness()), shore);
-        }
-        for (int ground : new int[]{-41, 61, 62, 63, 64, 67, 128}) {
-            var column = dryOrUncut(ground, .5f, .5f, -.04f);
-            assertSame(column, column.extendShore((x, z) -> {
-                throw new AssertionError("Unexpected neighbor lookup at ground " + ground);
-            }));
-        }
-    }
-
-    @Test
     public void dryValleyGuardUsesProjectedContinentalnessAndErosion() {
         assertEquals(-.08f, dryOrUncut(62, .2f, -.8f, -.04f).weirdness(), 1e-6f);
         assertEquals(-.11f, dryOrUncut(65, .5f, -.8f, -.04f).weirdness(), 1e-6f);
