@@ -14,8 +14,9 @@ import java.util.Set;
 public final class TerrainMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.equals("art.arcane.auramterrain.mixin.streamsreflowing.IrisPrefetchMixin")) {
-            // The tick method and flag are private implementation details of this Streams build.
+        if (mixinClassName.equals("art.arcane.auramterrain.mixin.streamsreflowing.IrisPrefetchMixin")
+                || mixinClassName.equals("art.arcane.auramterrain.mixin.streamsreflowing.IrisRiverDensityMixin")) {
+            // The tick flag and river density checks are specific to this Streams build.
             return FMLLoader.versionInfo().forgeVersion().startsWith("47.")
                     && FMLLoader.getLoadingModList().getMods().stream().anyMatch(mod ->
                             mod.getModId().equals("streamsreflowing") && mod.getVersion().toString().equals("2.17.5"));

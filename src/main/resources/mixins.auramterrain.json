@@ -24,6 +24,7 @@
     "minecraft.ConcentricPlacementMixin",
     "minecraft.SuperflatWorldDimensionsMixin",
     "streamsreflowing.IrisPrefetchMixin",
+    "streamsreflowing.IrisRiverDensityMixin",
     "minecraft.PlayerMovementReadinessMixin",
     "minecraft.ChunkWaitTraceMixin",
     "minecraft.BlockEntityWorldgenMixin",
