@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.function.IntBinaryOperator;
+import java.util.function.LongBinaryOperator;
 
 @Mixin(ChunkGenerator.class)
 public abstract class IrisClimateBindingMixin {
@@ -21,8 +21,11 @@ public abstract class IrisClimateBindingMixin {
         ChunkGenerator generator = (ChunkGenerator) (Object) this;
         var type = generator.getTypeNameForDataFixer().orElse(null);
         if (type == null || !type.location().toString().equals("irisworldgen:iris")) return;
+        if (!(generator instanceof LongBinaryOperator columns)) {
+            throw new IllegalStateException("Iris climate requires AuramIris with the v1 packed column callback");
+        }
         var original = state.sampler();
-        var sampler = IrisClimate.adapt(original, (IntBinaryOperator) generator);
+        var sampler = IrisClimate.adapt(original, columns);
         if (sampler == original) return;
 
         // Fabric Biome API seeds the original sampler in RandomState and reads it in NoiseChunk.

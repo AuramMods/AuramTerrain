@@ -4,34 +4,34 @@ import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.DensityFunction;
 
-import java.util.function.IntBinaryOperator;
+import java.util.function.LongBinaryOperator;
 
 /** Per-RandomState climate inputs for the Auram Iris pilot. Biome selection stays with the live source. */
 public final class IrisClimate {
     private static final int WATER_TOP = 62;
     private final Climate.Sampler source;
-    private final IntBinaryOperator groundY;
+    private final LongBinaryOperator packedColumn;
     // The value holds only primitive column data. Workers must not retain the world through this cache.
     private final ThreadLocal<Column[]> columns = ThreadLocal.withInitial(() -> new Column[16]);
 
-    private IrisClimate(Climate.Sampler source, IntBinaryOperator groundY) {
+    private IrisClimate(Climate.Sampler source, LongBinaryOperator packedColumn) {
         this.source = source;
-        this.groundY = groundY;
+        this.packedColumn = packedColumn;
     }
 
     public static boolean isAdapted(Climate.Sampler sampler) {
         return sampler.depth() instanceof View;
     }
 
-    public static Climate.Sampler adapt(Climate.Sampler sampler, IntBinaryOperator groundY) {
+    public static Climate.Sampler adapt(Climate.Sampler sampler, LongBinaryOperator packedColumn) {
         if (sampler.depth() instanceof View view) {
-            if (view.climate.groundY != groundY) {
+            if (view.climate.packedColumn != packedColumn) {
                 throw new IllegalStateException("Cannot share an Iris climate sampler across generators");
             }
             return sampler;
         }
         // Creation precedes LevelEvent.Load. Do not read a column until the engine is bound.
-        IrisClimate climate = new IrisClimate(sampler, groundY);
+        IrisClimate climate = new IrisClimate(sampler, packedColumn);
         return new Climate.Sampler(new View(climate, Axis.TEMPERATURE), new View(climate, Axis.HUMIDITY),
                 new View(climate, Axis.CONTINENTALNESS), new View(climate, Axis.EROSION),
                 new View(climate, Axis.DEPTH), new View(climate, Axis.WEIRDNESS), sampler.spawnTarget());
@@ -47,10 +47,10 @@ public final class IrisClimate {
         Column[] cache = columns.get();
         Column column = cache[slot];
         if (column == null || column.x != x || column.z != z) {
-            int ground = groundY.applyAsInt(x, z);
+            Terrain terrain = Terrain.decode(packedColumn.applyAsLong(x, z));
             // The five native horizontal axes are Y-independent in the pilot and Tectonic pack.
             var context = new DensityFunction.SinglePointContext(x, 0, z);
-            column = project(x, z, ground, (float) source.temperature().compute(context),
+            column = project(x, z, terrain, (float) source.temperature().compute(context),
                     (float) source.humidity().compute(context), coordinate(source.continentalness(), context),
                     coordinate(source.erosion(), context), coordinate(source.weirdness(), context));
             cache[slot] = column;
@@ -63,32 +63,67 @@ public final class IrisClimate {
         return Climate.unquantizeCoord(Climate.quantizeCoord((float) axis.compute(context)));
     }
 
-    static Column project(int x, int z, int ground, float temperature, float humidity,
-                          float continentalness, float erosion, float weirdness) {
-        int water = WATER_TOP - ground;
-        if (water > 0) {
-            if (water <= 8 && Math.abs(weirdness) < .05f && continentalness > -.19f) {
-                // Retain native valley corridors only where the pilot actually has shallow water.
-                continentalness = -.15f;
-                weirdness *= .8f;
-            } else {
-                // Clear Atmospheric's basin above -.35 and Terralith's skylands from -.745 to -.455.
-                continentalness = water <= 12 ? -.36f - .007f * water : Math.max(-.98f, -.76f - .01f * (water - 13));
+    // TerrainColumn v1 uses signed, inclusive block heights and one wet-channel flag.
+    record Terrain(int ground, int waterDepth, boolean channel) {
+        static Terrain decode(long packed) {
+            int ground = (short) packed;
+            int water = (short) (packed >>> 16);
+            int top = (short) (packed >>> 32);
+            int role = (int) (packed >>> 48) & 0xff;
+            if ((packed >>> 56) != 1 || role > 1 || water != Math.max(WATER_TOP, ground)
+                    || top != water || (role == 1 && water == ground)) {
+                throw new IllegalStateException("Invalid Iris v1 column 0x" + Long.toHexString(packed));
             }
+            return new Terrain(ground, water - ground, role == 1);
+        }
+    }
+
+    static Column project(int x, int z, Terrain terrain, float temperature, float humidity,
+                          float continentalness, float erosion, float weirdness) {
+        int ground = terrain.ground;
+        int water = terrain.waterDepth;
+        if (terrain.channel) {
+            // Only a wet bed actually lowered by Iris gets a river target.
+            continentalness = -.15f;
+            weirdness = .035f * Math.max(-1f, Math.min(1f, weirdness));
+        } else if (water > 0) {
+            // Clear Atmospheric's basin above -.35 and Terralith's skylands from -.745 to -.455.
+            continentalness = water <= 12 ? -.36f - .007f * water : Math.max(-.98f, -.76f - .01f * (water - 13));
+        } else if (ground <= 64) {
+            continentalness = -.17f + .02f * (ground - WATER_TOP);
+            weirdness = avoidRiver(weirdness, .06f);
         } else {
-            // Tectonic's continental branch tops out at .525. Keep its variation over Iris land.
+            // Keep some regional variation even on the first block inland from the beach.
             float inland = unit((continentalness + 1.2f) / 1.725f);
             float relief = unit((ground - 64) / 24f);
-            continentalness = ground <= 64 ? -.17f + .02f * (ground - WATER_TOP)
-                    : Math.max(continentalness, -.09f + .64f * inland * inland + .42f * relief);
-            float ridge = unit((ground - 72) / 24f);
-            ridge = ridge * ridge * (3 - 2 * ridge);
-            erosion += ridge * (Math.min(erosion, -.89f + .095f * erosion) - erosion);
-            if (Math.abs(weirdness) < .12f) {
-                weirdness = Math.copySign(.06f + .5f * Math.abs(weirdness), weirdness);
+            continentalness = Math.max(continentalness, -.09f + .64f * inland * inland + .42f * relief);
+            if (ground < 76) {
+                continentalness = -.09f + (continentalness + .09f) * (.08f + .92f * smooth(65, 76, ground));
+            }
+
+            // R80 has taller slopes. Taper the lowland lift before starting the highland ramp.
+            if (ground < 77) {
+                erosion += .12f * smooth(.15f, .5f, erosion) * (1 - smooth(.5f, .8f, erosion))
+                        * (1 - smooth(68, 77, ground));
+            } else if (ground > 80) {
+                erosion += smooth(80, 128, ground) * (Math.min(erosion, -.89f + .095f * erosion) - erosion);
+            }
+            // Keep native valleys in the projected inland, low-erosion band.
+            if (continentalness < .05f || erosion > -.40f) {
+                weirdness = avoidRiver(weirdness, .09f);
             }
         }
         return new Column(x, z, ground, temperature, humidity, continentalness, erosion, weirdness);
+    }
+
+    private static float avoidRiver(float weirdness, float floor) {
+        float magnitude = Math.abs(weirdness);
+        return magnitude < 2 * floor ? Math.copySign(floor + .5f * magnitude, weirdness) : weirdness;
+    }
+
+    private static float smooth(float start, float end, float value) {
+        float t = unit((value - start) / (end - start));
+        return t * t * (3 - 2 * t);
     }
 
     private static float unit(float value) {
@@ -98,8 +133,8 @@ public final class IrisClimate {
     record Column(int x, int z, int ground, float temperature, float humidity,
                   float continentalness, float erosion, float weirdness) {
         float depth(int y) {
-            // Anchor Tectonic's gradient at Iris ground and reach deep caves below the pilot's short hills.
-            float depth = (ground - y) / 128f + Math.max(0, -y) / 192f;
+            // Start the extra deep-cave gradient below both sea-floor ground and Y=0.
+            float depth = (ground - y) / 128f + Math.max(0, Math.min(0, ground) - y) / 192f;
             return Math.min(y >= 32 ? .8f : 2f, depth);
         }
     }

@@ -9,7 +9,7 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.IntBinaryOperator;
+import java.util.function.LongBinaryOperator;
 
 import static org.junit.Assert.*;
 
@@ -41,29 +41,33 @@ public final class IrisClimateSmoke {
         assertSame(chunk, IrisClimate.forFill(source, chunk));
 
         AtomicInteger attempts = new AtomicInteger();
-        IntBinaryOperator ground = (x, z) -> {
+        LongBinaryOperator packedColumn = (x, z) -> {
             assertEquals(-4, x);
             assertEquals(-8, z);
-            if (attempts.incrementAndGet() == 1) throw new IllegalStateException("unbound");
-            return 56;
+            return switch (attempts.incrementAndGet()) {
+                case 1 -> throw new IllegalStateException("unbound");
+                case 2 -> 0x0102003e003e0038L;
+                default -> 0x0101003e003e0038L;
+            };
         };
-        var sampler = IrisClimate.adapt(source, ground);
-        assertSame(sampler, IrisClimate.adapt(sampler, ground));
+        var sampler = IrisClimate.adapt(source, packedColumn);
+        assertSame(sampler, IrisClimate.adapt(sampler, packedColumn));
         assertSame(source.spawnTarget(), sampler.spawnTarget());
         assertTrue(IrisClimate.isAdapted(sampler));
         assertSame(sampler, IrisClimate.forFill(sampler, chunk));
         assertThrows(IllegalStateException.class, () -> IrisClimate.adapt(sampler, (x, z) -> 74));
         assertEquals(0, attempts.get());
         assertEquals("unbound", assertThrows(IllegalStateException.class, () -> sampler.sample(-1, 0, -2)).getMessage());
+        assertThrows(IllegalStateException.class, () -> sampler.sample(-1, 12, -2));
         assertEquals(0, axes.get());
         var river = sampler.sample(-1, 12, -2);
-        assertEquals(Climate.target(.125f, -.25f, -.15f, .25f, .0625f, .025f * .8f), river);
+        assertEquals(new Climate.TargetPoint(1250, -2500, -1500, 2500, 625, 8), river);
         assertEquals(0, sampler.sample(-1, 14, -2).depth());
         assertTrue(sampler.sample(-1, -16, -2).depth() > 10000);
-        assertEquals(2, attempts.get());
+        assertEquals(3, attempts.get());
         assertEquals(5, axes.get());
-        var other = IrisClimate.adapt(source, (x, z) -> -1);
-        assertEquals(Climate.quantizeCoord(-.98f), other.sample(-1, 12, -2).continentalness());
+        var other = IrisClimate.adapt(source, (x, z) -> 0x0100003e003effd7L);
+        assertEquals(new Climate.TargetPoint(1250, -2500, -9800, 2500, -6953, 250), other.sample(-1, 12, -2));
         assertEquals(river, sampler.sample(-1, 12, -2));
         assertEquals(10, axes.get());
 
@@ -74,14 +78,24 @@ public final class IrisClimateSmoke {
         } finally {
             worker.shutdownNow();
         }
-        assertEquals(3, attempts.get());
+        assertEquals(4, attempts.get());
         assertEquals(15, axes.get());
+
+        var uncut = IrisClimate.adapt(source, (x, z) -> 0x0100003e003e0038L);
+        assertEquals(new Climate.TargetPoint(1250, -2500, -4020, 2500, 625, 250), uncut.sample(-1, 12, -2));
+        var coast = IrisClimate.adapt(source, (x, z) -> 0x0100004100410041L);
+        assertEquals(new Climate.TargetPoint(1250, -2500, -583, 2737, 78, 1025), coast.sample(-1, 16, -2));
+        var peak = IrisClimate.adapt(source, (x, z) -> 0x010000a000a000a0L);
+        assertEquals(new Climate.TargetPoint(1250, -2500, 7076, -8662, 0, 250), peak.sample(-1, 40, -2));
+        assertEquals(7500, peak.sample(-1, 16, -2).depth());
 
         axes.set(0);
         AtomicInteger columns = new AtomicInteger();
         var fill = IrisClimate.adapt(source, (x, z) -> {
             columns.incrementAndGet();
-            return 68 + x - z;
+            long ground = 68 + x - z;
+            long top = Math.max(62, ground);
+            return (1L << 56) | (top << 32) | (top << 16) | ground;
         });
         for (int section = -4; section < 64; section++) {
             for (int x = -4; x < 0; x++) {
@@ -103,6 +117,6 @@ public final class IrisClimateSmoke {
         assertEquals(0, depths.get());
         assertEquals(Climate.target(.125f, -.25f, .125f, .25f, .75f, .025f), source.sample(-1, 0, -2));
         assertEquals(1, depths.get());
-        System.out.println("PASS controls, cold retry, signed quarts, state and thread isolation, 4352 samples / 16 columns, eviction");
+        System.out.println("PASS controls, cold and invalid retry, quantized channel, sea, coast, peak, signed quarts, state and thread isolation, 4352 samples / 16 columns, eviction");
     }
 }
