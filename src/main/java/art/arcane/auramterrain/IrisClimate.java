@@ -53,6 +53,7 @@ public final class IrisClimate {
             column = project(x, z, terrain, (float) source.temperature().compute(context),
                     (float) source.humidity().compute(context), coordinate(source.continentalness(), context),
                     coordinate(source.erosion(), context), coordinate(source.weirdness(), context));
+            column = column.extendShore(packedColumn);
             cache[slot] = column;
         }
         return column;
@@ -132,6 +133,23 @@ public final class IrisClimate {
 
     record Column(int x, int z, int ground, float temperature, float humidity,
                   float continentalness, float erosion, float weirdness) {
+        // Only non-channel water can extend the shore. The packed column includes pools as well as sea.
+        Column extendShore(LongBinaryOperator packedColumn) {
+            if (ground != 65 && ground != 66) {
+                return this;
+            }
+            if (nonChannelWater(packedColumn, x - 8, z) || nonChannelWater(packedColumn, x + 8, z)
+                    || nonChannelWater(packedColumn, x, z - 8) || nonChannelWater(packedColumn, x, z + 8)) {
+                return new Column(x, z, ground, temperature, humidity, ground == 65 ? -.13f : -.12f, erosion, weirdness);
+            }
+            return this;
+        }
+
+        private static boolean nonChannelWater(LongBinaryOperator packedColumn, int x, int z) {
+            Terrain neighbor = Terrain.decode(packedColumn.applyAsLong(x, z));
+            return neighbor.waterDepth > 0 && !neighbor.channel;
+        }
+
         float depth(int y) {
             // Start the extra deep-cave gradient below both sea-floor ground and Y=0.
             float depth = (ground - y) / 128f + Math.max(0, Math.min(0, ground) - y) / 192f;

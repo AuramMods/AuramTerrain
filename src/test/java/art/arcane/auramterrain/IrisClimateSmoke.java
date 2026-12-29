@@ -28,6 +28,32 @@ public final class IrisClimateSmoke {
         @Override public KeyDispatchDataCodec<? extends DensityFunction> codec() { throw new AssertionError(); }
     }
 
+    private static void checkShore(Climate.Sampler source) {
+        // Quart (-1, 1) anchors at block (-4, 4). Two probes cross zero.
+        long[][] neighbors = {{-12, 4}, {4, 4}, {-4, -4}, {-4, 12}};
+        for (int hit = 0; hit < neighbors.length; hit++) {
+            long[] wet = neighbors[hit];
+            AtomicInteger calls = new AtomicInteger();
+            var sampler = IrisClimate.adapt(source, (x, z) -> {
+                calls.incrementAndGet();
+                if (x == -4 && z == 4) return 0x0100004100410041L;
+                return x == wet[0] && z == wet[1] ? 0x0100003e003e003dL : 0x0101003e003e003dL;
+            });
+            assertEquals(new Climate.TargetPoint(1250, -2500, -1300, 2737, 78, 1025), sampler.sample(-1, 16, 1));
+            assertEquals(-1300, sampler.sample(-1, -8, 1).continentalness());
+            assertEquals(hit + 2, calls.get());
+        }
+
+        AtomicInteger attempts = new AtomicInteger();
+        var retry = IrisClimate.adapt(source, (x, z) -> {
+            if (x == -4 && z == 4) return 0x0100004200420042L;
+            return attempts.incrementAndGet() == 1 ? 0L : 0x0100003e003effd7L;
+        });
+        assertThrows(IllegalStateException.class, () -> retry.sample(-1, 16, 1));
+        assertEquals(-1200, retry.sample(-1, 16, 1).continentalness());
+        assertEquals(2, attempts.get());
+    }
+
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
@@ -89,6 +115,7 @@ public final class IrisClimateSmoke {
         assertEquals(new Climate.TargetPoint(1250, -2500, 7076, -8662, 0, 250), peak.sample(-1, 40, -2));
         assertEquals(7500, peak.sample(-1, 16, -2).depth());
 
+        checkShore(source);
         axes.set(0);
         AtomicInteger columns = new AtomicInteger();
         var fill = IrisClimate.adapt(source, (x, z) -> {
@@ -117,6 +144,6 @@ public final class IrisClimateSmoke {
         assertEquals(0, depths.get());
         assertEquals(Climate.target(.125f, -.25f, .125f, .25f, .75f, .025f), source.sample(-1, 0, -2));
         assertEquals(1, depths.get());
-        System.out.println("PASS controls, cold and invalid retry, quantized channel, sea, coast, peak, signed quarts, state and thread isolation, 4352 samples / 16 columns, eviction");
+        System.out.println("PASS controls, cold and invalid retry, quantized channel, sea, coast, shore probes, peak, signed quarts, state and thread isolation, 4352 samples / 16 columns, eviction");
     }
 }
