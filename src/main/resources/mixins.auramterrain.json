@@ -103,6 +103,10 @@
     "midnight.WeatherTargetHeightMixin",
     "aether.BronzeDungeonTerrainMixin",
     "aether.BronzeDungeonStartMixin",
+    "blueprint.IrisBiomeSliceOrderMixin",
+    "terrablender.RegionNameAccess",
+    "terrablender.IrisRegionInitializationMixin",
+    "terrablender.IrisRegionWeightsMixin",
     "terrablender.BiomeFillMixin",
     "terrablender.RegionAreaMixin",
     "bettercaves.AquiferPositionMixin",
@@ -121,6 +125,7 @@
     "chunkactivity.ChunkActivityInfoMixin",
     "chunkactivity.ChunkActivityTrackerMixin",
     "chunkactivity.ChunkActivitySaveLogMixin",
+    "nyctophobia.IrisBiomeKeyMixin",
     "nyctophobia.MushroomHeightMixin",
     "twigs.ObeliskSearchMixin"
   ],
