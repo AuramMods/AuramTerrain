@@ -1,5 +1,7 @@
 package art.arcane.auramterrain.mixin.minecraft;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.core.Registry;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.dimension.LevelStem;
@@ -23,5 +25,22 @@ public abstract class SuperflatWorldDimensionsMixin {
 
         // Baking prefers the datapack stem. Keep its dimension type while preserving the selected flat settings.
         return WorldDimensions.withOverworld(datapackDimensions, datapackOverworld.type(), flatGenerator);
+    }
+
+    @WrapMethod(method = "bake")
+    private WorldDimensions.Complete auram$preserveIrisGenerator(Registry<LevelStem> datapackDimensions,
+                                                                Operation<WorldDimensions.Complete> original) {
+        // Witchery copies the baked generator into Dream at RETURN. Restore Iris only after Dream has resolved.
+        var baked = original.call(datapackDimensions);
+        var selected = overworld();
+        var current = baked.dimensions().getOrThrow(LevelStem.OVERWORLD);
+        if (current.generator() == selected || selected.getTypeNameForDataFixer()
+                .filter(key -> key.location().toString().equals("irisworldgen:iris")).isEmpty()) {
+            return baked;
+        }
+
+        return new WorldDimensions.Complete(
+                WorldDimensions.withOverworld(baked.dimensions(), current.type(), selected),
+                baked.specialWorldProperty());
     }
 }
