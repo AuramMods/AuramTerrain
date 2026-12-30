@@ -5,18 +5,22 @@ import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.DensityFunction;
 
 import java.util.function.LongBinaryOperator;
+import java.util.function.LongSupplier;
 
-/** Per-RandomState climate inputs for the Auram Iris pilot. Biome selection stays with the live source. */
+/** Per-RandomState climate inputs for the Auram Iris generator. Biome selection stays with the live source. */
 public final class IrisClimate {
     private static final int WATER_TOP = 62;
     private final Climate.Sampler source;
     private final LongBinaryOperator packedColumn;
+    private final LongSupplier provisionalRevision;
     // The value holds only primitive column data. Workers must not retain the world through this cache.
     private final ThreadLocal<Column[]> columns = ThreadLocal.withInitial(() -> new Column[16]);
 
     private IrisClimate(Climate.Sampler source, LongBinaryOperator packedColumn) {
         this.source = source;
         this.packedColumn = packedColumn;
+        // AuramIris 5.3 exposes a per-thread revision on the same operator. Legacy v1 inputs are stable.
+        this.provisionalRevision = packedColumn instanceof LongSupplier revision ? revision : () -> 0L;
     }
 
     public static boolean isAdapted(Climate.Sampler sampler) {
@@ -47,13 +51,15 @@ public final class IrisClimate {
         Column[] cache = columns.get();
         Column column = cache[slot];
         if (column == null || column.x != x || column.z != z) {
+            long revision = provisionalRevision.getAsLong();
             Terrain terrain = Terrain.decode(packedColumn.applyAsLong(x, z));
             // The five native horizontal axes are Y-independent in the pilot and Tectonic pack.
             var context = new DensityFunction.SinglePointContext(x, 0, z);
             column = project(x, z, terrain, (float) source.temperature().compute(context),
                     (float) source.humidity().compute(context), coordinate(source.continentalness(), context),
                     coordinate(source.erosion(), context), coordinate(source.weirdness(), context));
-            cache[slot] = column;
+            // An owner-thread fallback is valid for this call only, even if a worker finished meanwhile.
+            if (revision == provisionalRevision.getAsLong()) cache[slot] = column;
         }
         return column;
     }
