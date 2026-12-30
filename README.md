@@ -8,19 +8,28 @@ Build for Minecraft 1.20.1 and Forge 47.4.10 with Java 17 and `./gradlew clean b
 
 ## Auram Iris Overworld
 
-**Normal remains the default.** For a new **Auram Iris** world, install **AuramIris 5.2.2 and AuramTerrain 1.0.5** together on the client and server, then choose **Auram Iris**. Keep the rest of the Auram pack installed. On a dedicated server, set an unused `level-name` and `level-type=irisworldgen:auram` before first startup. The preset selects `irisworldgen:iris` for the Overworld only. Changing the setting does not migrate an existing save. Updated generation rules can affect new chunks in existing Iris worlds.
+**Normal remains the default.** To use Iris, install `AuramIris-5.3.0.jar` and `AuramTerrain-1.0.6.jar` together on the client and server. Replace older copies and keep the rest of Auram installed.
 
-The three Iris habitats use vanilla Minecraft 1.20.1 spawn and feature baselines with Iris climate, colors and objects. The pack also includes [Terralith 2.5.4](https://modrinth.com/datapack/terralith) by Stardust Labs. The Iris biome files have no required Terralith features or additions to Terralith structure tags.
+- **Single-player** — Choose **Create New World → World → Auram Iris**. The preset starts with **Bundled Overworld**.
+- **Dedicated server** — Set an unused `level-name` and `level-type=irisworldgen:auram` in `server.properties` before first startup.
+
+The preset uses `irisworldgen:iris` only for the Overworld. The full Iris engine generates terrain, caves and objects from the adapted IrisDimensions Overworld 4024 pack. The biome source samples the pack in three dimensions while preserving modded biome choices, Deep Dark, Lush Caves, Dripstone Caves and some vanilla regions. The Auram modpack also includes [Terralith 2.5.4](https://modrinth.com/datapack/terralith) by Stardust Labs.
+
+In a private single-player Normal or Iris Overworld, the local owner can run `/iris studio`. Applying edits reloads the isolated preview and leaves the running world unchanged. See the [AuramIris Forge guide](https://github.com/AuramMods/AuramIris/blob/master/adapters/forge1201/README.md#edit-a-pack-in-iris-studio) for pairing, exports and known limitations.
+
+### Saved worlds and the legacy pilot
+
+New Iris worlds save `auram_pack` as `overworld` for the bundled pack or `studio-v2-<fingerprint>` for a selected Studio export. Back up the whole save before upgrading. Changing `level-type` does not convert an existing world. Updated generation rules can affect new chunks in existing Iris worlds.
+
+Iris saves without `auram_pack` use the legacy pilot. Preserve `<save>/iris/packs/auram/` and the saved `habitat_version`. A missing or zero marker disables pilot habitats. Version 1 enables three habitats and version 2 enables nine. The generator rejects a nonzero pilot marker alongside `auram_pack`.
 
 ### Climate and column compatibility
 
-Fresh Iris worlds save habitat version 1. At the start of `ChunkGenerator.createState`, AuramTerrain passes the seed to the Iris generator's `LongFunction<BiomeSource>` callback. AuramIris wraps the live source after TerraBlender and Blueprint initialization. When the source changes, Terrain installs it and a new lazy feature sort together before structure filtering. This lets structure checks and decoration see the same set of possible biomes. Older Terrain releases lack this step. An older Iris adapter without the callback retains its existing source and feature order.
+At the start of `ChunkGenerator.createState`, AuramTerrain passes the seed to the Iris generator's `LongFunction<BiomeSource>`. If the source changes, Terrain installs it before structure filtering and sets up a new lazy feature sort using that source’s possible biomes.
 
-AuramIris selects Temperate Plains, Osaka Violet Forest and Calcite Peaks only in parts of dry plains, forest and stony peaks, respectively. Modded winners and deep biomes stay with the underlying source. Rules that name a particular vanilla biome can still miss the new IDs.
+For climate, Terrain calls `LongBinaryOperator` with signed block X and Z. The v1 value packs three signed 16-bit heights (ground, water, top), an 8-bit role and version byte 1, from low to high. Water and top both equal `max(62, ground)`. With the full pack, the generator sends role 0 for climate and retains authored water heights for generation and base queries. Only the pilot can send role 1 for a wet channel. Terrain rejects missing packed-column callbacks and invalid v1 values. A separate `IntBinaryOperator` supplies ground Y for preliminary surface queries.
 
-AuramTerrain uses Iris ground, water depth and wet channels to adjust climate inputs. It requires the v1 `LongBinaryOperator` callback at signed block X and Z. From low to high, the packed value contains three signed 16-bit heights (ground, water, top), an 8-bit role and version byte 1. Water and top both equal `max(62, ground)`. The role is 1 for wet channels and 0 elsewhere. Missing callbacks and invalid columns raise errors. The separate `IntBinaryOperator` ground query serves preliminary surface heights.
-
-Each horizontal cache miss reads one packed column. The 16-entry per-thread cache reuses the result across heights.
+Terrain caches 16 climate columns per thread for reuse across heights. On a miss, Terrain reads one packed column and checks the generator's `LongSupplier` revision before and after sampling. If a provisional hydrology read changes that revision, Terrain uses the result for this call and skips caching it.
 
 ### Biomes O' Plenty redwood pilot
 
