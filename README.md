@@ -8,7 +8,7 @@ Build for Minecraft 1.20.1 and Forge 47.4.10 with Java 17 and `./gradlew clean b
 
 ## Auram Iris Overworld
 
-**Normal remains the default.** To use Iris, install `AuramIris-5.3.0.jar` and `AuramTerrain-1.0.6.jar` together on the client and server. Replace older copies and keep the rest of Auram installed.
+**Normal remains the default.** To use Iris, install `AuramIris-5.3.0.jar` and `AuramTerrain-1.0.7.jar` together on the client and server. Replace older copies and keep the rest of Auram installed.
 
 - **Single-player** — Choose **Create New World → World → Auram Iris**. The preset starts with **Bundled Overworld**.
 - **Dedicated server** — Set an unused `level-name` and `level-type=irisworldgen:auram` in `server.properties` before first startup.
