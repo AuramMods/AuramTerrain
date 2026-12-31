@@ -135,6 +135,8 @@
   },
   "server": [],
   "client": [
+    "chunky.IntegratedServerPauseMixin",
+    "chunky.GenerationPauseMixin",
     "fwa.SectionLookupMixin",
     "horizon.OctahedralKeyMixin",
     "horizon.PageBatchMixin",
